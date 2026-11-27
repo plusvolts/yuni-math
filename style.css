@@ -395,3 +395,13 @@ textarea { min-height: 90px; font-family: ui-monospace, monospace; font-size: 13
 .svgvis.clocks svg { width: min(42%, 180px); height: auto; }
 .svgvis.clocks .opm { font-size: 32px; font-weight: 900; }
 @media (max-width: 400px) { .prompt.multi .bubble { font-size: 19px; padding: 8px 12px; } .prompt.multi .bubble small { font-size: 13px; } .mlist { gap: 6px; } .prompt.multi .listen { width: 48px; height: 48px; font-size: 24px; } }
+
+/* 공통 100: 별 목표 자동 보상 축하 화면 */
+.reward-won { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.45); z-index: 40; padding: 16px; }
+.reward-won-box { background: var(--card, #fff); color: var(--ink, #222); border-radius: 24px; padding: 28px 24px; text-align: center; width: min(420px, 100%); box-shadow: 0 12px 40px rgba(0,0,0,.25); animation: rwpop .45s cubic-bezier(.2,1.4,.4,1) both; }
+.reward-won-em { font-size: 84px; line-height: 1; animation: rwbounce 1.2s ease-in-out infinite; }
+.reward-won-box h2 { margin: 12px 0 6px; font-size: 24px; }
+.reward-won-text { font-size: 22px; font-weight: 900; margin: 4px 0 8px; }
+.reward-won-box .btn { margin-top: 14px; font-size: 20px; }
+@keyframes rwpop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes rwbounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }

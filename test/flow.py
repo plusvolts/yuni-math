@@ -10,6 +10,7 @@
 """
 import asyncio, json, os, re, sys, datetime
 from playwright.async_api import async_playwright
+JS100 = "(()=>{const S=YUNI.state; const g=Math.max(1,Number(S.settings.goalStars)); const snap=JSON.stringify([S.stars,S.goalBase,S.rewards]); const r0=S.rewards.length, b0=S.goalBase; window.__rwAuto=false; S.stars=b0+g*2+3; const n=YUNI.checkGoal(); let ok=n===2 && S.rewards.length===r0+2 && S.goalBase===b0+g*2 && S.stars-S.goalBase===3 && S.rewards[r0].auto===true && S.rewards[r0].stars===g && !!document.getElementById('rewardWon'); const btn=document.querySelector('[data-act=rewardok]'); if(btn) btn.click(); ok=ok && !document.getElementById('rewardWon') && !document.querySelector('[data-act=gave]'); window.__rwAuto=true; const [a,b,c]=JSON.parse(snap); S.stars=a; S.goalBase=b; S.rewards=c; return ok;})()"  # 공통 100: 목표 2번 채우면 보상 2개·남은 별 3 이월·축하 화면 → 확인으로 닫힘·보상 줬어요 버튼 없음 (검사 뒤 원래 상태로)
 
 URL = os.environ.get('APP_URL', 'http://localhost:8765/')
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -18,6 +19,7 @@ SHOT = os.environ.get('SHOT_DIR', '/tmp/yuni-math-shots')
 os.makedirs(SHOT, exist_ok=True)
 
 MOCK = """
+window.__rwAuto = true; setInterval(() => { const d = document.getElementById('rewardWon'); if (d && window.__rwAuto) d.remove(); }, 30); // 테스트: 공통 100 축하 화면은 자동으로 닫음(JS100 검사 때만 열어 둠)
 (() => {
   window.__said = [];
   const synth = { speaking:false, pending:false, paused:false, onvoiceschanged:null,
@@ -594,14 +596,16 @@ async def run_device(p, name, vw, vh, full):
         # 보상 기록 → 진도 초기화해도 별·보상·설정 유지
         await ptab(pg, 'settings')
         await pg.fill('[data-set=goalText]', '레고 로봇'); await pg.dispatch_event('[data-set=goalText]', 'change')
-        await pg.click('[data-act=gave]'); await pg.wait_for_timeout(100)
+        check('MREQ-100', await pg.evaluate(JS100), '별 목표 2번 채우면 보상 2개 자동 기록·남은 별 이월·축하 화면')
+        await ptab(pg, 'reward'); await pg.fill('#starSet', str(await state(pg, 'YUNI.state.goalBase + Math.max(1, Number(YUNI.state.settings.goalStars)) + 5'))); await pg.click('[data-act=starset]'); await pg.wait_for_timeout(100); await ptab(pg, 'settings')
+        check('MREQ-100', await state(pg, 'YUNI.state.rewards.length') >= 1 and await state(pg, 'YUNI.state.stars - YUNI.state.goalBase') < await state(pg, 'Number(YUNI.state.settings.goalStars)'), '아빠 화면 별 맞추기로 목표를 넘겨도 자동 기록')
         before = await state(pg, 'YUNI.state')
         await ptab(pg, 'progress')
         await pg.click('[data-act=resetprog]'); await pg.click('[data-act=resetprog]'); await pg.wait_for_timeout(100)
         after = await state(pg, 'YUNI.state')
         check('MREQ-14', after['stars'] == before['stars'] and after['rewards'] == before['rewards'] and after['settings']['goalText'] == '레고 로봇'
               and after['pos'] == {'u': '2-1', 'd': 1, 's': 0} and not after['stickers'] and after['ladder']['rung'] == 0, '진도 초기화: 별·보상·설정 유지')
-        check('MREQ-15', len(after['rewards']) == 1 and after['rewards'][0]['text'] == '레고 로봇', '보상 기록')
+        check('MREQ-15', len(after['rewards']) >= 1 and after['rewards'][-1]['text'] == '레고 로봇' and after['rewards'][-1].get('auto') is True, '보상 기록(공통 100: 목표 채워 자동 기록, 보상 이름은 설정값)')
         # 별 조정
         await ptab(pg, 'reward')
         await pg.click('[data-act=star][data-arg="10"]'); await pg.wait_for_timeout(50)
